@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Debt Days Lost — Mortgage Payoff Visualizer</title>
+<style>
+  :root {
+    --bg:#fff7f3;
+    --panel:#fff;
+    --ink:#2b211e;
+    --muted:#6f5c56;
+    --accent:#ff8c69;
+    --accent2:#ffb38a;
+    --accent3:#7a5145;
+    --border:#efd8ce;
+    --radius:14px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1200px 800px at 15% -10%, rgba(255,179,138,0.17), transparent 60%),
+      radial-gradient(1200px 800px at 90% 10%, rgba(255,211,182,0.16), transparent 60%),
+      linear-gradient(180deg,#fff7f3 0%, #fff3ee 100%);
+    color:var(--ink);
+    font-family:var(--sans);
+    -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+  }
+  header{padding:28px 20px 6px;text-align:center}
+  h1{margin:0 0 6px;font-size: clamp(22px, 3vw, 34px);letter-spacing:0.2px}
+  .badges{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0 8px}
+  .badge{font-size:11px;color:#7a5145;background:#fff;border:1px solid var(--border);padding:6px 10px;border-radius:999px}
+  .sub{margin:0 auto;max-width:880px;color:var(--muted);font-size:14px}
+  .wrap{display:grid;grid-template-columns: 1fr;gap:18px;padding:18px;max-width:1100px;margin:0 auto}
+  @media (min-width: 980px){ .wrap{grid-template-columns:1.05fr 1.45fr} }
+  .card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:18px;
+    box-shadow:0 10px 24px rgba(180,120,96,0.12), inset 0 1px 0 rgba(255,255,255,0.6);
+    position:relative;
+  }
+  .inputs{display:grid;gap:14px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);margin-bottom:6px}
+  .help{display:inline-block;width:16px;height:16px;border-radius:50%;background:#fff;border:1px solid var(--border);color:#7a5145;font-weight:700;font-size:11px;line-height:16px;text-align:center;cursor:help}
+  input, select{
+    width:100%; background:#fff; color:var(--ink);
+    border:1px solid #e9d5cb; border-radius:10px; padding:12px 12px; font-size:16px; outline:none; -webkit-appearance:none;
+  }
+  input:focus, select:focus{border-color:#ffc3a3; box-shadow:0 0 0 3px rgba(255,179,138,0.25)}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px}
+  .grid2{display:grid;grid-template-columns: 1fr 1fr;gap:12px;margin-top:8px}
+  .stat{background:#fff7f3;border:1px solid var(--border);border-radius:12px;padding:14px;text-align:center}
+  .stat h3{margin:0;font-size:13px;color:var(--muted);font-weight:700;letter-spacing:0.3px}
+  .stat .big{margin-top:6px;font-family:var(--mono);font-size: clamp(18px, 3.2vw, 26px); color:#1d1411}
+  .footnote{font-size:12px;color:#8f736b;margin-top:6px}
+  .inlineStat{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px; align-items:center}
+  .inlineStat .kv{background:#fff;border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:13px;color:#6a4a41}
+  canvas{width:100%;height:460px;border-radius:12px;background:#fff;border:1px solid var(--border);display:block}
+  .pill{padding:8px 12px;border-radius:999px;background:#fff;border:1px solid var(--border);color:#6a4a41;font-size:12px}
+  .legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .legend .dot{display:inline-block;width:10px;height:10px;border-radius:50%}
+  .legend .item{display:flex;align-items:center;gap:8px;color:#6a4a41;font-size:12px;border:1px solid var(--border);padding:6px 10px;border-radius:999px;background:#fff}
+  .footer{text-align:center;color:#7a5d54;font-size:12px;padding:12px 0 28px}
+  #alert{display:none;margin-top:10px;padding:10px 12px;border-radius:10px;background:#fff2ef;border:1px solid #ffd6ce;color:#7a3f36;font-size:13px}
+</style>
+</head>
+<body>
+  <header>
+    <h1>Debt Days Lost</h1>
+    <div class="badges">
+      <span class="badge">Live</span><span class="badge">No sign‑in</span><span class="badge">Shareable</span>
+    </div>
+    <p class="sub">Balance falls on two lines: your baseline payoff vs. the path if you buy something. It also shows days of freedom you give up.</p>
+  </header>
+
+  <div class="wrap">
+    <section class="card">
+      <h2 style="margin:0 0 12px;font-size:18px;">Your Mortgage</h2>
+      <div class="inputs" id="form">
+        <div class="row">
+          <div>
+            <label>Total loan balance <span class="help" title="Your current mortgage balance before any offset.">?</span></label>
+            <input id="loanBalance" type="number" step="1000" value="1000000" inputmode="decimal">
+          </div>
+          <div>
+            <label>Offset amount <span class="help" title="Cash in your offset account that reduces the interest-charged balance.">?</span></label>
+            <input id="offset" type="number" step="500" value="0" inputmode="decimal">
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Annual interest rate (%)</label>
+            <input id="rate" type="number" step="0.01" value="5.5" inputmode="decimal">
+          </div>
+          <div>
+            <label>Time remaining <span class="help" title="How long until you want the loan gone. We compute the needed constant monthly payment.">?</span></label>
+            <div class="row" style="grid-template-columns:1fr 1fr; gap:8px;">
+              <input id="years" type="number" min="0" value="30" title="years" inputmode="numeric">
+              <input id="months" type="number" min="0" max="359" value="0" title="months" inputmode="numeric">
+            </div>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Currency</label>
+            <select id="currency">
+              <option value="AUD" selected>AUD</option>
+              <option value="USD">USD</option>
+              <option value="EUR">EUR</option>
+              <option value="GBP">GBP</option>
+              <option value="JPY">JPY</option>
+            </select>
+          </div>
+          <div>
+            <label>Purchase amount <span class="help" title="Leave at 0 for the baseline. Increase to see the impact of buying.">?</span></label>
+            <input id="purchase" type="number" step="10" value="0" inputmode="decimal">
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>When would you buy it?</label>
+            <select id="when">
+              <option value="now" selected>Now</option>
+              <option value="in3m">In 3 months</option>
+              <option value="in6m">In 6 months</option>
+              <option value="in12m">In 12 months</option>
+            </select>
+          </div>
+          <div class="inlineStat">
+            <span class="kv">Effective balance: <strong id="effBal">—</strong></span>
+          </div>
+        </div>
+        <div id="alert"></div>
+      </div>
+
+      <div class="grid2" style="margin-top:14px;">
+        <div class="stat">
+          <h3>Implied Monthly Payment</h3>
+          <div class="big" id="pmt">—</div>
+          <div class="footnote">Constant payment needed to finish on time.</div>
+        </div>
+        <div class="stat">
+          <h3>Debt Days Lost</h3>
+          <div class="big" id="dayslost">—</div>
+          <div class="footnote">How far your freedom date moves.</div>
+        </div>
+      </div>
+
+      <div class="grid2" style="margin-top:12px;">
+        <div class="stat">
+          <h3>Original Payoff Date</h3>
+          <div class="big" id="dateA">—</div>
+        </div>
+        <div class="stat">
+          <h3>New Payoff Date</h3>
+          <div class="big" id="dateB">—</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin:0 0 10px;font-size:18px;">Balance Over Time</h2>
+      <canvas id="viz" width="1200" height="460" aria-label="Balance over time chart" role="img"></canvas>
+      <div class="legend">
+        <span class="item"><span class="dot" style="background:#cc6f52"></span> Baseline</span>
+        <span class="item"><span class="dot" style="background:#ff8c69"></span> With purchase</span>
+      </div>
+    </section>
+  </div>
+
+  <div class="footer">Share freely — defaults are generic. If lines overlap, set a non‑zero purchase. Built for fast, no‑fluff decisions.</div>
+
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  function money(v, cur){
+    try { return new Intl.NumberFormat(undefined, {style:'currency', currency:cur, maximumFractionDigits:0}).format(v); }
+    catch (e) { return cur + ' ' + Math.round(v).toLocaleString(); }
+  }
+  function fmtDate(d){ return d.toLocaleDateString(undefined, {year:'numeric', month:'short', day:'2-digit'}); }
+
+  function monthsToNumber(y, m){
+    var n = (Number(y)||0)*12 + (Number(m)||0);
+    return Math.max(1, Math.round(n));
+  }
+  function pmt(rateAnnual, nMonths, pv){
+    var r = rateAnnual/12;
+    if (r === 0) return pv / nMonths;
+    return (r * pv) / (1 - Math.pow(1 + r, -nMonths));
+  }
+  function addMonths(date, n){
+    var d = new Date(date.getTime());
+    var day = d.getDate();
+    d.setMonth(d.getMonth() + n);
+    if (d.getDate() < day) d.setDate(0);
+    return d;
+  }
+  // Apply purchase BEFORE interest so "Now" behaves correctly
+  function simulateBalances(pv, annualRate, monthlyPayment, purchase, purchaseOffsetMonths){
+    var r = annualRate/12;
+    var bal = pv;
+    var arr = [bal];
+    var m = 0;
+    var guard = 0;
+    while (bal > 0 && m < 1200){
+      if (m === purchaseOffsetMonths && purchase > 0){ bal += purchase; }
+      var interest = bal * r;
+      var principal = monthlyPayment - interest;
+      if (principal <= 0){
+        for (var t=0; t<12; t++){ arr.push(bal); }
+        break;
+      }
+      bal = bal - principal;
+      m++;
+      if (bal < 0) bal = 0;
+      arr.push(bal);
+      guard++; if (guard > 2000) break;
+    }
+    return [arr, m];
+  }
+
+  function setupCanvas(c){
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var rect = c.getBoundingClientRect();
+    c.width = Math.max(900, Math.round(rect.width * dpr));
+    c.height = Math.round(460 * dpr);
+    var ctx = c.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return ctx;
+  }
+  function drawLineChart(canvas, baseline, withPurchase){
+    var ctx = setupCanvas(canvas);
+    var W = canvas.getBoundingClientRect().width;
+    var H = 460;
+    var pad = 40;
+    var innerW = W - pad*2;
+    var innerH = H - pad*2;
+
+    var maxLen = Math.max(baseline.length, withPurchase.length);
+    var maxY = Math.max(
+      Math.max.apply(null, baseline),
+      Math.max.apply(null, withPurchase)
+    );
+    if (maxY <= 0) maxY = 1;
+    function xScale(i){ return pad + (i/(maxLen-1)) * innerW; }
+    function yScale(v){ return pad + innerH - (v/maxY) * innerH; }
+
+    // Background & grid
+    var grad = ctx.createLinearGradient(0,0,0,H);
+    grad.addColorStop(0,'#fff');
+    grad.addColorStop(1,'#fff7f3');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle = '#f1dfd6';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    var gridSteps = 6;
+    for (var g=0; g<=gridSteps; g++){
+      var y = pad + (g/gridSteps)*innerH;
+      ctx.moveTo(pad, y);
+      ctx.lineTo(W-pad, y);
+    }
+    ctx.stroke();
+
+    // Y labels
+    ctx.fillStyle = '#8f736b';
+    ctx.font = '12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial';
+    for (var g2=0; g2<=gridSteps; g2++){
+      var val = (maxY * (1 - g2/gridSteps));
+      var y2 = pad + (g2/gridSteps)*innerH;
+      ctx.fillText(val.toLocaleString(undefined,{maximumFractionDigits:0}), 6, y2+4);
+    }
+
+    function drawSeries(arr, stroke, shadow){
+      ctx.save();
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 3;
+      ctx.shadowColor = shadow;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      for (var i=0; i<arr.length; i++){
+        var x = xScale(i);
+        var y = yScale(arr[i]);
+        if (i === 0) ctx.moveTo(x,y);
+        else ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+      ctx.restore();
+      var xe = xScale(arr.length-1);
+      var ye = yScale(arr[arr.length-1]);
+      ctx.fillStyle = stroke;
+      ctx.beginPath(); ctx.arc(xe, ye, 4, 0, Math.PI*2); ctx.fill();
+    }
+
+    drawSeries(baseline, '#cc6f52', '#ffd3c1');   // baseline
+    drawSeries(withPurchase, '#ff8c69', '#ffe0d1'); // with purchase
+  }
+
+  var startDate = new Date();
+
+  function computeCore(){
+    var cur = $('currency').value || 'AUD';
+    var loan = Number(($('loanBalance').value || '0').toString().replace(/,/g,''));
+    var off = Number(($('offset').value || '0').toString().replace(/,/g,''));
+    var eff = Math.max(0, loan - off);
+    $('effBal').textContent = money(eff, cur);
+
+    var rate = Number($('rate').value || 0) / 100;
+    var years = Number($('years').value || 0);
+    var months = Number($('months').value || 0);
+    var n0 = monthsToNumber(years, months);
+    var purchase = Number(($('purchase').value || '0').toString().replace(/,/g,''));
+    var when = $('when').value;
+    var purchaseOffset = (when==='in3m')?3:(when==='in6m')?6:(when==='in12m')?12:0;
+
+    var payment = pmt(rate, n0, eff);
+    if (!isFinite(payment) || payment <= 0){
+      return showError("Payment too small to ever pay this off at that rate. Increase payment or horizon.");
+    }
+    hideError();
+
+    var simA = simulateBalances(eff, rate, payment, 0, 0);
+    var simB = simulateBalances(eff, rate, payment, purchase, purchaseOffset);
+
+    var monthsA = simA[1], monthsB = simB[1];
+    var daysLost = Math.max(0, (monthsB - monthsA) * 30.4375);
+
+    $('pmt').textContent = money(payment, cur);
+    $('dayslost').textContent = daysLost.toFixed(1) + ' days';
+    $('dateA').textContent = fmtDate(addMonths(startDate, monthsA));
+    $('dateB').textContent = fmtDate(addMonths(startDate, monthsB));
+
+    drawLineChart($('viz'), simA[0], simB[0]);
+  }
+
+  function showError(msg){
+    var a = $('alert');
+    a.textContent = msg;
+    a.style.display = 'block';
+  }
+  function hideError(){
+    var a = $('alert');
+    a.textContent = '';
+    a.style.display = 'none';
+  }
+
+  // Number formatting on blur for a tidy feel
+  function prettifyNumberInput(el){
+    el.addEventListener('blur', function(){
+      var v = el.value;
+      if (v === '' || isNaN(Number(v))) return;
+      el.value = String(Number(v));
+    });
+  }
+
+  ['loanBalance','offset','rate','years','months','purchase','when','currency'].forEach(function(id){
+    var el = $(id);
+    el.addEventListener('input', computeCore);
+    el.addEventListener('change', computeCore);
+    if (['loanBalance','offset','purchase'].indexOf(id) >= 0) prettifyNumberInput(el);
+  });
+
+  // Responsive canvas
+  window.addEventListener('resize', computeCore);
+
+  // First render
+  computeCore();
+})();  
+</script>
+</body>
+</html>
